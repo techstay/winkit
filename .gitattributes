@@ -1,0 +1,14 @@
+# One line-ending rule for the whole tree. Without this, Git on Windows rewrites
+# checked-out files to CRLF, rustfmt/prettier rewrite them back to LF, and every
+# commit shows the entire file as changed.
+* text=auto eol=lf
+
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+
+# Real binaries, never to be line-ending converted.
+*.png binary
+*.exe binary

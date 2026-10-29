@@ -1,0 +1,13 @@
+# Prettier is scoped to prose. Rust is rustfmt's job, TOML has no formatter here,
+# and nothing under the build or VCS directories should ever be rewritten.
+target/
+.git/
+.jj/
+.workbuddy/
+node_modules/
+
+# Rust and TOML are formatted by their own tools (rustfmt, hand-maintained TOML).
+*.rs
+Cargo.toml
+Cargo.lock
+*.toml

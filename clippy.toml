@@ -1,0 +1,11 @@
+# clippy configuration. Lint levels themselves live in Cargo.toml under
+# [lints.clippy] so they are version-controlled with the crate and apply even
+# when clippy is invoked as `cargo clippy`.
+
+# Keep MSRV-aware lints from suggesting std APIs newer than the declared floor.
+msrv = "1.85"
+
+# Tests assert on results and unwrap freely; production code does not (see
+# `unwrap_used` in Cargo.toml).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

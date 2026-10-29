@@ -1,0 +1,21 @@
+# rustfmt configuration. Only stable options are used, so `cargo fmt --check`
+# behaves identically on stable and nightly.
+#
+# Run before every commit:
+#   cargo fmt
+#   cargo fmt --check   (CI / pre-commit)
+
+# Match the crate edition, so import ordering and let-else layout follow the
+# 2024 style rather than the legacy rules.
+style_edition = "2024"
+
+# The code is comment-heavy; 100 keeps long doc lines readable without turning
+# every chain into a staircase.
+max_width = 100
+
+# One newline convention for the whole tree. Windows editors otherwise re-save
+# files as CRLF and every subsequent diff shows the entire file as changed.
+newline_style = "Unix"
+
+# `Window { title: title }` -> `Window { title }`.
+use_field_init_shorthand = true
