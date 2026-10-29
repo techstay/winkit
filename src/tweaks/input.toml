@@ -1,0 +1,60 @@
+# Input and desktop behaviour.
+
+[[tweak]]
+id = "input-mouse-acceleration-off"
+title = "Disable mouse acceleration"
+description = "Turns off pointer acceleration so movement maps 1:1 to distance. A precision setting, not a speed setting."
+tags = ["input", "mouse", "gaming"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Control Panel\Mouse'
+name = "MouseSpeed"
+type = "sz"
+value = "0"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Control Panel\Mouse'
+name = "MouseThreshold1"
+type = "sz"
+value = "0"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Control Panel\Mouse'
+name = "MouseThreshold2"
+type = "sz"
+value = "0"
+
+[[tweak]]
+id = "desktop-snap-windows"
+title = "Enable window snapping"
+description = "Turns on Aero Snap for dragging windows to screen edges."
+tags = ["desktop", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Control Panel\Desktop'
+name = "WindowArrangementActive"
+type = "sz"
+value = "1"
+
+[[tweak]]
+id = "desktop-menu-delay"
+title = "Remove the menu show delay"
+description = "Drops the 400 ms delay before menus open."
+tags = ["desktop", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Control Panel\Desktop'
+name = "MenuShowDelay"
+type = "sz"
+value = "0"

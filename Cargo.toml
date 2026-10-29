@@ -1,0 +1,118 @@
+[package]
+name = "winkit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "A single-binary Windows system toolkit built for AI agents"
+license = "MIT"
+categories = ["command-line-utilities", "os::windows-apis"]
+keywords = ["windows", "cli", "automation", "agent", "registry"]
+
+[dependencies]
+clap = { version = "4.6", features = ["derive", "wrap_help"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "1"
+# Pure Rust, no transitive dependencies. Screenshots are worth the ~40 KB.
+png = "0.17"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemInformation",
+    "Win32_System_Ole",
+    "Win32_System_Time",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Storage_FileSystem",
+    "Win32_Devices_Display",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dist]
+inherits = "release"
+
+# Lint policy. Declared here rather than in CI flags so `cargo clippy` and
+# `cargo build` see the same levels, and so an editor's rust-analyzer matches.
+# Gate: `cargo clippy --all-targets -- -D warnings`.
+[lints.rust]
+# An `unsafe fn` body is not implicitly unsafe in 2024; be explicit about it.
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# --- Allowed on purpose -------------------------------------------------------
+# Win32 signatures hand out raw pointers and 32-bit integers; `&x as *const _`
+# and `len as u32` are the vocabulary of the API, not sloppiness.
+borrow_as_ptr = "allow"
+ptr_as_ptr = "allow"
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_sign_loss = "allow"
+cast_precision_loss = "allow"
+# Idiom churn with identical semantics: `x as f64` vs `f64::from(x)`,
+# `.map(|v| v.f()).unwrap_or(d)` vs `.map_or(d, T::f)`. Both forms are correct
+# and the short one matches the Win32 headers this code reads against.
+cast_lossless = "allow"
+ref_as_ptr = "allow"
+redundant_closure_for_method_calls = "allow"
+map_unwrap_or = "allow"
+# Passing `Value` by value keeps call sites free of borrow puzzles; these are
+# not hot paths.
+needless_pass_by_value = "allow"
+# `use cli::*` is the dispatch table: every variant is matched in one function,
+# and an explicit list of 40 names would drift from the tree it mirrors.
+wildcard_imports = "allow"
+# `assert!(x.is_empty())` reports the expectation better than comparing to "".
+assert_is_empty = "allow"
+# Domains return `Result` uniformly so dispatch stays a single shape; wrapping a
+# non-failing read is the cost of that uniformity.
+unnecessary_wraps = "allow"
+# `Meta` legitimately carries three independent booleans (dry_run, elevated,
+# quiet) that are reported verbatim in the envelope.
+struct_excessive_bools = "allow"
+
+# --- Added on top of the presets ---------------------------------------------
+# `panic = "abort"` in the release profile means a panic prints nothing useful:
+# every unwrap is a silent failure for the caller.
+unwrap_used = "warn"
+expect_used = "warn"
+# `println!` would corrupt the single-JSON-object-per-invocation contract.
+print_stdout = "warn"
+print_stderr = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

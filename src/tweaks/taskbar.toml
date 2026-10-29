@@ -1,0 +1,77 @@
+# Taskbar layout. Requires an Explorer restart to take visible effect on some
+# builds, which `tweak apply` reports but does not do on your behalf.
+
+[[tweak]]
+id = "taskbar-align-left"
+title = "Left-align the taskbar"
+description = "Undoes the centred Windows 11 taskbar layout."
+tags = ["taskbar", "shell"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAl"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "taskbar-hide-search"
+title = "Hide the search box"
+description = "Removes the search field from the taskbar."
+tags = ["taskbar", "shell"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "SearchboxTaskbarMode"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "taskbar-hide-taskview"
+title = "Hide the Task View button"
+description = "Removes the Task View button from the taskbar."
+tags = ["taskbar", "shell"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ShowTaskViewButton"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "taskbar-hide-widgets"
+title = "Hide the widgets button"
+description = "Removes the widgets button from the Windows 11 taskbar."
+tags = ["taskbar", "shell"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarDa"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "taskbar-small-icons"
+title = "Use small taskbar icons"
+description = "Switches the taskbar to the compact icon size."
+tags = ["taskbar", "shell"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarSmallIcons"
+type = "dword"
+value = 1

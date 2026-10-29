@@ -1,0 +1,85 @@
+# Privacy-related registry tweaks.
+#
+# Every entry is data, not code: adding a tweak must never require a rebuild of
+# the engine, only a new block in a TOML file.
+
+[[tweak]]
+id = "privacy-advertising-id"
+title = "Disable the advertising ID"
+description = "Stops apps from using a per-user identifier to personalise ads."
+tags = ["privacy", "ads"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
+name = "Enabled"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "privacy-feedback-period"
+title = "Stop the feedback request prompts"
+description = "Sets the feedback prompt budget to zero."
+tags = ["privacy", "feedback"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Siuf\Rules'
+name = "NumberOfSIUFInPeriod"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "privacy-typing-insights"
+title = "Disable typing insights"
+description = "Stops Windows from collecting typed input for suggestions and telemetry."
+tags = ["privacy", "input"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Input\TIPC'
+name = "Enabled"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "privacy-suggestions"
+title = "Disable suggested content in Settings and Start"
+description = "Turns off silent app installs, tips and promoted content."
+tags = ["privacy", "ads", "start"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+type = "dword"
+value = 0
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SoftLandingEnabled"
+type = "dword"
+value = 0
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338388Enabled"
+type = "dword"
+value = 0
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+type = "dword"
+value = 0
