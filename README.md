@@ -13,6 +13,10 @@ machine-readable JSON envelope (or a human-readable table when interactive). One
 965 KB executable, no runtime, no installer, no dependencies.
 
 ```powershell
+# Install the latest prebuilt release to ~/.local/bin and add it to User PATH:
+irm https://github.com/techstay/winkit/releases/latest/download/install.ps1 | iex
+
+# Or build from source:
 cargo build --release          # target/release/winkit.exe
 cargo install --path .         # or put it on PATH
 ```

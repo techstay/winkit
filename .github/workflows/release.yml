@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -23,28 +25,53 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+      - name: Determine release version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } else {
+            $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+            $tag = "v$version"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
       - run: cargo build --profile dist --locked --target ${{ matrix.target }}
       - name: Package
         shell: pwsh
         run: |
-          $name = "winkit-${{ github.ref_name }}-windows-${{ matrix.arch }}"
-          New-Item -ItemType Directory $name | Out-Null
-          Copy-Item "target/${{ matrix.target }}/dist/winkit.exe", LICENSE, README.md $name
-          Compress-Archive "$name/*" "$name.zip"
-          (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Set-Content "$name.zip.sha256"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $arch = "${{ matrix.arch }}"
+          $versioned = "winkit-$tag-windows-$arch"
+          $stable = "winkit-windows-$arch"
+          New-Item -ItemType Directory $versioned | Out-Null
+          Copy-Item "target/${{ matrix.target }}/dist/winkit.exe", LICENSE, README.md, README.zh-CN.md, install.ps1 $versioned
+          Compress-Archive "$versioned/*" "$versioned.zip"
+          Copy-Item "$versioned.zip" "$stable.zip"
+          (Get-FileHash "$versioned.zip" -Algorithm SHA256).Hash.ToLower() + "  $versioned.zip" | Set-Content "$versioned.zip.sha256"
+          (Get-FileHash "$stable.zip" -Algorithm SHA256).Hash.ToLower() + "  $stable.zip" | Set-Content "$stable.zip.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch }}
           path: winkit-*.zip*
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
 
   publish:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: winkit-*.zip*
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: winkit ${{ needs.build.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            winkit-*.zip*
+            install.ps1
           generate_release_notes: true
+          make_latest: "true"

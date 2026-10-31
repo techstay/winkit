@@ -9,6 +9,10 @@
 `winkit` 是面向 AI agent 与脚本化自动化的单文件 Windows 工具箱。它把常用的系统操作 —— 窗口、进程、注册表、音频、剪贴板、电源、环境变量、文件、截图 —— 收进一棵两级命令树（`winkit <domain> <action>`），每次调用都以机器可读的 JSON 信封（或交互终端下的表格）作答。单个 965 KB 可执行文件，无运行时、无安装器、无外部依赖。
 
 ```powershell
+# 一键下载最新预编译 Release 到 ~/.local/bin 并自动写入用户 PATH：
+irm https://github.com/techstay/winkit/releases/latest/download/install.ps1 | iex
+
+# 或从源码编译：
 cargo build --release          # 产出 target/release/winkit.exe
 cargo install --path .         # 或安装到 PATH
 ```

@@ -11,3 +11,4 @@ node_modules/
 Cargo.toml
 Cargo.lock
 *.toml
+*.ps1

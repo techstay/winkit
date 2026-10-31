@@ -10,8 +10,10 @@ to its shape, error codes or exit codes bumps `contract_version` in `winkit sche
 ### Added
 
 - `contract_version` field at the root of `winkit schema` output.
-- GitHub Actions CI (fmt, clippy, unit tests, prettier) and a tag-driven release workflow that
-  publishes x64 and arm64 zips with SHA-256 checksums.
+- GitHub Actions CI (fmt, clippy, unit tests, prettier) and an automated release workflow (on `main`
+  pushes and `v*` tags) that publishes x64 and arm64 zips with SHA-256 checksums plus `install.ps1`.
+- `install.ps1` one-liner installer (remote GitHub Release download with SHA-256 verification or
+  offline local-archive install, plus persistent User `PATH` setup).
 - `deny.toml` for `cargo-deny` (advisories, licenses, bans, sources).
 - Contract tests for the real write path of `reg set` / `reg del` against a throwaway HKCU key.
 

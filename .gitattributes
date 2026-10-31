@@ -8,6 +8,8 @@
 *.md text eol=lf
 *.json text eol=lf
 *.jsonl text eol=lf
+*.ps1 text eol=lf
+*.yml text eol=lf
 
 # Real binaries, never to be line-ending converted.
 *.png binary
