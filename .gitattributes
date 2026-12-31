@@ -1,16 +1,13 @@
-# One line-ending rule for the whole tree. Without this, Git on Windows rewrites
-# checked-out files to CRLF, rustfmt/prettier rewrite them back to LF, and every
-# commit shows the entire file as changed.
+# Consistent line endings across Windows and CI.
 * text=auto eol=lf
-
-*.rs text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
 *.toml text eol=lf
 *.md text eol=lf
 *.json text eol=lf
 *.jsonl text eol=lf
 *.ps1 text eol=lf
 *.yml text eol=lf
-
-# Real binaries, never to be line-ending converted.
 *.png binary
 *.exe binary

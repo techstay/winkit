@@ -1,2 +1,26 @@
-/target
+# Build artifacts
+**/bin/
+**/obj/
+/out/
+/target/
+TestResults/
+*.trx
+*.pdb
+
+# Local IDE and agent caches
+.vs/
+*.user
+*.suo
 .workbuddy/
+.codegraph/
+.screenshots/
+node_modules/
+
+# Local settings, credentials and logs
+.env
+.env.*
+!.env.example
+*.local.json
+*.log
+*.zip
+*.zip.sha256

@@ -2,76 +2,120 @@ name: Release
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check release tag
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw "Expected a stable version tag: $tag"
+          }
+          [xml]$project = Get-Content WinKit/WinKit.csproj -Raw
+          if ($tag -cne "v$($project.Project.PropertyGroup.Version)") {
+            throw 'Release tag does not match the project version'
+          }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release commit must belong to main' }
+      - run: dotnet restore WinKit.sln
+      - run: dotnet build WinKit.sln -c Release --no-restore -warnaserror
+      - run: dotnet run --project WinKit.Tests/WinKit.Tests.csproj -c Release --no-build
+
   build:
+    needs: validate
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - target: x86_64-pc-windows-msvc
+          - rid: win-x64
             arch: x64
-          - target: aarch64-pc-windows-msvc
+          - rid: win-arm64
             arch: arm64
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-      - name: Determine release version
-        id: meta
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained executable
+        run: dotnet publish WinKit/WinKit.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=false -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o out/release
+      - name: Verify x64 executable
+        if: matrix.arch == 'x64'
         shell: pwsh
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $tag = "${{ github.ref_name }}"
-          } else {
-            $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
-            $tag = "v$version"
+          $version = & '.\out\release\winkit.exe' --version
+          if ($LASTEXITCODE -ne 0 -or $version -cne "winkit $($env:GITHUB_REF_NAME.Substring(1))") {
+            throw 'Published CLI version mismatch'
           }
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-      - run: cargo build --profile dist --locked --target ${{ matrix.target }}
-      - name: Package
+          $schema = & '.\out\release\winkit.exe' schema --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $schema.ok) { throw 'Published CLI schema failed' }
+      - name: Package and checksum
         shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $arch = "${{ matrix.arch }}"
+          $tag = $env:GITHUB_REF_NAME
+          $arch = $env:ARCH
           $versioned = "winkit-$tag-windows-$arch"
           $stable = "winkit-windows-$arch"
           New-Item -ItemType Directory $versioned | Out-Null
-          Copy-Item "target/${{ matrix.target }}/dist/winkit.exe", LICENSE, README.md, README.zh-CN.md, install.ps1 $versioned
+          Copy-Item "out/release/winkit.exe", LICENSE, README.md, README.zh-CN.md, install.ps1 $versioned
           Compress-Archive "$versioned/*" "$versioned.zip"
           Copy-Item "$versioned.zip" "$stable.zip"
-          (Get-FileHash "$versioned.zip" -Algorithm SHA256).Hash.ToLower() + "  $versioned.zip" | Set-Content "$versioned.zip.sha256"
-          (Get-FileHash "$stable.zip" -Algorithm SHA256).Hash.ToLower() + "  $stable.zip" | Set-Content "$stable.zip.sha256"
-      - uses: actions/upload-artifact@v4
+          foreach ($archive in @("$versioned.zip", "$stable.zip")) {
+            $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText((Join-Path $PWD "$archive.sha256"), "$hash  $archive`n", [Text.Encoding]::ASCII)
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.arch }}
           path: winkit-*.zip*
-    outputs:
-      tag: ${{ steps.meta.outputs.tag }}
+          if-no-files-found: error
 
   publish:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.build.outputs.tag }}
-          name: winkit ${{ needs.build.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          files: |
-            winkit-*.zip*
-            install.ps1
-          generate_release_notes: true
-          make_latest: "true"
+      - name: Verify and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          assets=(install.ps1)
+          for arch in x64 arm64; do
+            for name in "winkit-$tag-windows-$arch" "winkit-windows-$arch"; do
+              sha256sum -c "$name.zip.sha256"
+              assets+=("$name.zip" "$name.zip.sha256")
+            done
+          done
+          gh release create "$tag" --verify-tag --title "WinKit $tag" --generate-notes "${assets[@]}"

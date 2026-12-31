@@ -1,147 +1,103 @@
-# winkit
+<div align="center">
 
-[English](README.md) · **简体中文**
+# WinKit
 
-![Windows 10+ 平台](https://img.shields.io/badge/Windows-10%2B-0078D6?style=flat-square&logo=windows11&logoColor=white) ![Rust 1.85+](https://img.shields.io/badge/Rust-1.85%2B-B7410E?style=flat-square&logo=rust&logoColor=white) ![MIT 许可](https://img.shields.io/badge/license-MIT-3DA639?style=flat-square) ![965 KB 单文件](https://img.shields.io/badge/binary-965%20KB-4B5563?style=flat-square) ![零运行时依赖](https://img.shields.io/badge/runtime-none-4B5563?style=flat-square)
+**面向 Windows 用户与 AI 智能体的轻量原生工具箱。**
 
-**一个二进制，一个信封，agent 需要的每一种 Windows 原语。**
+[![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-0078D4?logo=windows&logoColor=white)](https://github.com/techstay/winkit)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![CI](https://github.com/techstay/winkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/techstay/winkit/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-2EA44F)](LICENSE)
 
-`winkit` 是面向 AI agent 与脚本化自动化的单文件 Windows 工具箱。它把常用的系统操作 —— 窗口、进程、注册表、音频、剪贴板、电源、环境变量、文件、截图 —— 收进一棵两级命令树（`winkit <domain> <action>`），每次调用都以机器可读的 JSON 信封（或交互终端下的表格）作答。单个 965 KB 可执行文件，无运行时、无安装器、无外部依赖。
+[English](README.md) · 简体中文
+
+</div>
+
+一个可执行文件，覆盖日常 Windows 自动化操作。人可以直接使用命令行，脚本和智能体可以获得结构化 JSON 与完整命令定义。采用 C# 和 Windows 原生 API，不依赖第三方 NuGet 包。
+
+## 快速开始
+
+WinKit 0.2.0 为 .NET 重写版。在 Windows 上使用 **.NET 10 SDK** 构建。在新版正式打标签发布之前，GitHub 旧版本仍可能是 Rust 实现。
 
 ```powershell
-# 一键下载最新预编译 Release 到 ~/.local/bin 并自动写入用户 PATH：
-irm https://github.com/techstay/winkit/releases/latest/download/install.ps1 | iex
-
-# 或从源码编译：
-cargo build --release          # 产出 target/release/winkit.exe
-cargo install --path .         # 或安装到 PATH
+dotnet publish WinKit/WinKit.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o out/win-x64
+.\out\win-x64\winkit.exe doctor
 ```
 
-## 全局参数与根命令
+此精简版需要已安装 .NET 10 运行时。ARM64 Windows 使用 `win-arm64`。如需无需预装运行时的独立可执行文件，将 `--no-self-contained` 替换为 `--self-contained true -p:PublishTrimmed=false -p:IncludeNativeLibrariesForSelfExtract=true`。
 
-| 参数 / 命令                    | 作用                                                      |
-| ------------------------------ | --------------------------------------------------------- |
-| `--json`                       | `--format json` 的简写                                    |
-| `--format <auto\|json\|table>` | 覆盖格式推断（`auto` 在管道下输出 JSON，终端下输出表格）  |
-| `--dry-run`                    | 以 `{current, intended}` 预览变更，不执行写入、不弹窗提示 |
-| `-y, --yes`                    | 跳过高危或破坏性操作所需的确认                            |
-| `-q, --quiet`                  | 抑制 stderr 上的提示信息                                  |
-| `--tweaks-path <DIR>`          | 从指定目录加载额外的 TOML tweak 定义                      |
-| `winkit doctor`                | 检查当前平台、提权状态与硬件能力可用性                    |
-| `winkit schema [PATH...]`      | 输出机器可读的完整（或指定子命令）JSON 契约               |
+正式发布后，从 [Releases](https://github.com/techstay/winkit/releases) 下载对应压缩包，解压后运行其中的 `install.ps1`。默认安装到 `~/.local/bin`；远程下载会验证 SHA-256。
 
-退出码：`0` 成功 · `1` 一般失败（`WIN32_ERROR`, `IO_ERROR`） · `2` 输入有误（`INVALID_INPUT`） · `3` 拒绝访问（`ACCESS_DENIED`） · `4` 未找到（`NOT_FOUND`） · `5` 不支持（`UNSUPPORTED`） · `130` 用户取消（`CANCELLED`）。
+## 常用示例
 
-## 命令行功能速查
+```powershell
+winkit sys info
+winkit audio volume
+winkit win list --json
+winkit display screenshot --dry-run
+winkit sys restart --dry-run
+winkit schema
+```
 
-### `sys` —— 系统与会话电源
+### 桌面图标记忆
 
-| 动作                                    | 作用                                                           |
-| --------------------------------------- | -------------------------------------------------------------- |
-| `info`                                  | 系统名/版本/构建号/架构、CPU、内存、主机名、运行时长、提权状态 |
-| `battery`                               | 电量百分比、交流电状态、剩余时间；台式机报 `present: false`    |
-| `uptime`                                | 运行秒数、人类可读时长、启动时间                               |
-| `lock`                                  | 锁定当前会话                                                   |
-| `logoff`                                | 注销当前用户；其它会话继续运行                                 |
-| `refresh`                               | 广播 `WM_SETTINGCHANGE`，让运行中的应用重读注册表              |
-| `sleep` / `hibernate`                   | 挂起到内存（睡眠） / 休眠到磁盘                                |
-| `shutdown [--in N] [--force] [--abort]` | 延时或立即关机；`--abort` 取消待执行的关机                     |
-| `restart [--in N] [--force]`            | 延时或立即重启                                                 |
+先保存喜欢的布局，图标位置被打乱后预览并恢复。
 
-### `audio` —— 默认音频输出
+```powershell
+winkit icons save everyday
+winkit icons saved
+winkit icons restore everyday --dry-run
+winkit icons restore everyday
+```
 
-| 动作                         | 作用                                     |
-| ---------------------------- | ---------------------------------------- |
-| `volume [LEVEL]`             | 读取当前音量与静音状态，或设置 0–100     |
-| `mute` / `unmute` / `toggle` | 静音、取消静音或切换状态                 |
-| `devices`                    | 列出活动的播放设备名称并标记默认输出设备 |
+恢复前校验显示器几何与 DPI，移动前自动创建安全快照，恢复后逐个检查坐标。此功能只恢复图标位置，不会找回丢失的文件；需要交互式 Explorer 桌面。
 
-### `display` —— 显示器与截图
+### 终端语音
 
-| 动作                                                     | 作用                                                    |
-| -------------------------------------------------------- | ------------------------------------------------------- |
-| `list`                                                   | 列出每块物理屏幕：描述、DDC/CI 支持状态、当前亮度与范围 |
-| `brightness [LEVEL] [--monitor N]`                       | 读取或设置亮度（0–100），可指定屏幕索引                 |
-| `off` / `on`                                             | 关闭所有显示器电源，或重新点亮                          |
-| `screenshot [PATH] [--region X,Y,W,H] [--window TARGET]` | 截取全屏、矩形区域或单个窗口为 PNG（默认存至 `%TEMP%`） |
+```powershell
+winkit tts voices
+winkit tts speak "你好，世界"
+"通过管道朗读文字" | winkit tts speak --stdin
+winkit tts speak "你好" --engine mimo --voice 茉莉 --dry-run
+```
 
-### `win` —— 顶层窗口控制
+默认采用离线 Windows SAPI。显式启用小米 MiMo（`mimo-v2.5-tts`）时，将 `MIMO_API_KEY` 配置在环境变量或现有的用户级 `~/.config/secrets/.env` 中，再移除 `--dry-run`。在线引擎会将文字发送给小米，请查看[当前定价](https://mimo.mi.com/platform/docs/zh-CN/price/pay-as-you-go)。不会自动切换付费模型或记录语音正文。
 
-目标选择器 `TARGET` 支持进程 ID（`1234` 或 `pid:1234`）、精确窗口句柄（`hwnd:132586`），或窗口标题/进程名的不区分大小写子串。
+## 功能速览
 
-| 动作                           | 作用                                               |
-| ------------------------------ | -------------------------------------------------- |
-| `list [--filter TEXT] [--all]` | 列出屏上可见窗口；`--all` 追加隐藏与停放的后台窗口 |
-| `focus TARGET`                 | 提升并激活目标窗口到前台                           |
-| `close TARGET`                 | 请求窗口优雅关闭（`WM_CLOSE`）                     |
-| `min` / `max` / `restore`      | 最小化、最大化或还原窗口                           |
-| `hide` / `show`                | 隐藏或显示窗口                                     |
-| `top TARGET [--off]`           | 置顶窗口，或使用 `--off` 取消置顶                  |
-| `opacity TARGET VALUE`         | 设置窗口透明度（`0` 全透明 – `255` 不透明）        |
-| `move TARGET X Y`              | 移动窗口左上角坐标（支持多屏负坐标）               |
-| `resize TARGET W H`            | 调整窗口宽高，保持当前左上角位置                   |
-| `center TARGET`                | 在窗口当前所在显示器的工作区居中                   |
+| 命令域 | 功能 |
+| --- | --- |
+| `sys` | 系统信息、电池、运行时间、会话和电源 |
+| `audio` | 音量、静音、音频设备 |
+| `display` | 显示器、亮度、截图、显示器开关 |
+| `win` | 窗口查找、聚焦、移动、尺寸、状态 |
+| `proc` | 进程列表、优先级、终止 |
+| `clip` | 剪贴板文本 |
+| `reg` | 注册表查询与编辑 |
+| `fs` | 回收站、快捷方式、文件时间 |
+| `icons` | 桌面图标位置保存、列表、恢复 |
+| `env` | 环境变量 |
+| `time` | 时间与时区 |
+| `tweak` | TOML 系统设置预设与回滚快照 |
+| `tts` | 离线 SAPI 与可选 MiMo 语音 |
 
-### `proc` —— 进程管理
+具体参数参见 `winkit <domain> <action> --help`；智能体可用 `winkit schema` 获取完整命令树（契约版本 1）。终端默认表格，使用 `--json` 或 `--format json` 获取结构化输出。
 
-| 动作                                                               | 作用                                                                                         |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `list [--filter TEXT] [--sort memory\|cpu\|name\|pid] [--limit N]` | 列出进程的内存、CPU 时间（`--sort cpu` 会采样 `cpu_percent`）与线程数                        |
-| `kill TARGET [--force]`                                            | 按 PID 或名称终止进程；关键系统进程不带 `--force` 会拒绝                                     |
-| `priority TARGET [LEVEL]`                                          | 读取或设置进程优先级（`idle`, `below-normal`, `normal`, `above-normal`, `high`, `realtime`） |
+## 安全与隐私
 
-### `clip` —— 剪贴板
+- 全部 45 个可变更状态的子命令支持 **`--dry-run`**。预览允许读取目标元数据，但不修改设置、不写文件或审计日志、不截取像素、不播放语音、不调用 MiMo。
+- 关机、重启、注销、清空回收站及覆盖已有备份、快捷方式等操作，按需确认或使用 `--yes`；预览不会弹出确认。
+- 文件回收仅支持本地固定磁盘，且必须确认回收成功；注册表保护与预设回滚机制会拒绝不安全操作。
+- 桌面恢复拒绝不匹配的显示器配置。预览无法预测实际截图内容或之后的权限变化。
+- 审计、预设与图标数据保存在 `%LOCALAPPDATA%\winkit`；不记录密钥、剪贴板或语音正文。
 
-| 动作                       | 作用                         |
-| -------------------------- | ---------------------------- |
-| `get`                      | 读取当前文本或 `empty: true` |
-| `set TEXT` / `set --stdin` | 写入文本（支持从标准输入读） |
-| `clear`                    | 清空剪贴板                   |
+## 开发
 
-### `reg` —— 注册表读写
+```powershell
+dotnet build WinKit.sln -c Release -warnaserror
+dotnet run --project WinKit.Tests/WinKit.Tests.csproj -c Release --no-build
+```
 
-| 动作                                                                  | 作用                                         |
-| --------------------------------------------------------------------- | -------------------------------------------- |
-| `get KEY [NAME]`                                                      | 读取保留类型的注册表值；省略 `NAME` 读默认值 |
-| `set KEY NAME VALUE [--type sz\|expand\|dword\|qword\|multi\|binary]` | 写入值并返回修改前的旧值                     |
-| `del KEY [NAME] [--recursive]`                                        | 删除值；省略 `NAME` 删除整个键（需 `--yes`） |
-| `list KEY [--values] [--keys]`                                        | 枚举键下的值与子键（默认同时列出）           |
+解决方案包含 CLI 与零第三方包的测试运行器。测试按功能拆分为单元测试、命令契约和预览矩阵。参见[验证记录](VALIDATION.md)与[更新日志](CHANGELOG.md)。GitHub Actions 自动验证 `main` 提交和 PR；推送与项目版本一致的 `vX.Y.Z` 标签会自动测试、构建 x64/ARM64 自包含压缩包、校验 SHA-256 并发布 Release。发布物保留 COM 所需的完整运行时。
 
-### `fs` —— 文件、回收站与快捷方式
-
-| 动作                                                    | 作用                                                            |
-| ------------------------------------------------------- | --------------------------------------------------------------- |
-| `trash PATH...`                                         | 作为单个撤销单元移入回收站（`FOF_ALLOWUNDO`）                   |
-| `empty-trash`                                           | 清空所有驱动器的回收站（需 `--yes`）                            |
-| `shortcut TARGET LINK [--args] [--workdir] [--icon]`    | 创建 `.lnk` 快捷方式                                            |
-| `touch-time PATH [--created] [--modified] [--accessed]` | 读取或修改时间戳（支持 `now`、unix 秒或 `YYYY-MM-DDTHH:MM:SS`） |
-
-### `env` —— 环境变量
-
-| 动作                                    | 作用                                               |
-| --------------------------------------- | -------------------------------------------------- |
-| `list [--scope process\|user\|machine]` | 列出作用域内的变量（默认 `process`）               |
-| `get NAME [--scope ...]`                | 读取单个环境变量（默认 `process`）                 |
-| `set NAME VALUE [--scope ...]`          | 持久化变量并广播 `WM_SETTINGCHANGE`（默认 `user`） |
-| `del NAME [--scope ...]`                | 删除已持久化的变量（默认 `user`）                  |
-
-### `time` —— 时间与时区
-
-| 动作  | 作用                             |
-| ----- | -------------------------------- |
-| `get` | 本地时间、UTC、epoch、时区与偏移 |
-| `tz`  | 时区配置与夏令时规则             |
-
-### `tweak` —— 系统注册表预设
-
-| 动作                                           | 作用                                                      |
-| ---------------------------------------------- | --------------------------------------------------------- |
-| `list [--tag TAG] [--risk LEVEL] [--ids-only]` | 列出内置与自定义 tweak 预设                               |
-| `show ID`                                      | 查看某条 tweak 的完整注册表定义                           |
-| `status [IDS...] [--tag TAG]`                  | 对比实时注册表状态（`applied`, `partial`, `not-applied`） |
-| `apply [IDS...] [--tag TAG]`                   | 备份旧值、应用预设并广播设置刷新                          |
-| `revert [IDS...] [--tag TAG]`                  | 恢复 `apply` 前保存的注册表快照                           |
-
-## 许可
-
-MIT，详见 [LICENSE](LICENSE)。
+[MIT License](LICENSE) © techstay

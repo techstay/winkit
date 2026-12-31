@@ -1,0 +1,77 @@
+# File Explorer behaviour. These are the settings a developer notices within
+# the first five minutes of using a fresh install.
+
+[[tweak]]
+id = "explorer-show-extensions"
+title = "Show file extensions"
+description = "Makes every file show its real extension, so `.exe` cannot pose as `.txt`."
+tags = ["explorer", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "HideFileExt"
+type = "dword"
+value = 0
+
+[[tweak]]
+id = "explorer-show-hidden"
+title = "Show hidden files"
+description = "Reveals hidden files and folders in Explorer."
+tags = ["explorer", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Hidden"
+type = "dword"
+value = 1
+
+[[tweak]]
+id = "explorer-full-path"
+title = "Show the full path in the title bar"
+description = "Displays the complete folder path instead of just the folder name."
+tags = ["explorer", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState'
+name = "FullPath"
+type = "dword"
+value = 1
+
+[[tweak]]
+id = "explorer-open-to-pc"
+title = "Open Explorer at This PC"
+description = "Explorer lands on This PC instead of Quick Access."
+tags = ["explorer", "usability"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "LaunchTo"
+type = "dword"
+value = 1
+
+[[tweak]]
+id = "explorer-confirm-delete"
+title = "Ask before deleting to the recycle bin"
+description = "Restores the delete confirmation prompt."
+tags = ["explorer", "safety"]
+risk = "low"
+requires = "user"
+
+[[tweak.set]]
+hive = "HKCU"
+path = 'Software\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+name = "ConfirmFileDelete"
+type = "dword"
+value = 1

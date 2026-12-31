@@ -1,155 +1,103 @@
-# winkit
+<div align="center">
 
-**English** · [简体中文](README.zh-CN.md)
+# WinKit
 
-![Windows 10+](https://img.shields.io/badge/Windows-10%2B-0078D6?style=flat-square&logo=windows11&logoColor=white) ![Rust 1.85+](https://img.shields.io/badge/Rust-1.85%2B-B7410E?style=flat-square&logo=rust&logoColor=white) ![MIT licensed](https://img.shields.io/badge/license-MIT-3DA639?style=flat-square) ![965 KB single binary](https://img.shields.io/badge/binary-965%20KB-4B5563?style=flat-square) ![no runtime](https://img.shields.io/badge/runtime-none-4B5563?style=flat-square)
+**A small, native Windows toolkit for humans and AI agents.**
 
-**One binary. One envelope. Every Windows primitive an agent needs.**
+[![Windows](https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-0078D4?logo=windows&logoColor=white)](https://github.com/techstay/winkit)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![CI](https://github.com/techstay/winkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/techstay/winkit/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-2EA44F)](LICENSE)
 
-`winkit` wraps the Windows operations an agent keeps needing — windows, processes,
-registry, audio, clipboard, power, environment, files, screenshots — behind one
-two-level command tree (`winkit <domain> <action>`) that always answers in a
-machine-readable JSON envelope (or a human-readable table when interactive). One
-965 KB executable, no runtime, no installer, no dependencies.
+English · [简体中文](README.zh-CN.md)
+
+</div>
+
+WinKit brings everyday Windows automation into one executable: a human-friendly CLI, structured JSON for scripts, and discoverable commands for agents. It uses C# and native Windows APIs, without third-party NuGet dependencies.
+
+## Getting started
+
+WinKit 0.2.0 is the .NET rewrite. Build it with the **.NET 10 SDK** on Windows. Existing GitHub releases may still contain the previous Rust implementation until a new release is tagged.
 
 ```powershell
-# Install the latest prebuilt release to ~/.local/bin and add it to User PATH:
-irm https://github.com/techstay/winkit/releases/latest/download/install.ps1 | iex
-
-# Or build from source:
-cargo build --release          # target/release/winkit.exe
-cargo install --path .         # or put it on PATH
+dotnet publish WinKit/WinKit.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o out/win-x64
+.\out\win-x64\winkit.exe doctor
 ```
 
-## Global flags & root commands
+This compact build requires the .NET 10 runtime. Use `win-arm64` for Windows on Arm. To produce a self-contained executable without a preinstalled runtime, replace `--no-self-contained` with `--self-contained true -p:PublishTrimmed=false -p:IncludeNativeLibrariesForSelfExtract=true`.
 
-| Flag / Command                 | Effect                                                        |
-| ------------------------------ | ------------------------------------------------------------- |
-| `--json`                       | shorthand for `--format json`                                 |
-| `--format <auto\|json\|table>` | override format inference (`auto` emits JSON when piped)      |
-| `--dry-run`                    | preview as `{current, intended}`, write nothing, never prompt |
-| `-y, --yes`                    | skip the confirmation that destructive operations require     |
-| `-q, --quiet`                  | suppress informational notes on stderr                        |
-| `--tweaks-path <DIR>`          | load extra tweak definitions from disk                        |
-| `winkit doctor`                | report platform, privileges, and capability availability      |
-| `winkit schema [PATH...]`      | dump the machine-readable command contract as JSON            |
+For a tagged release, download the matching archive from [Releases](https://github.com/techstay/winkit/releases), extract it and run its `install.ps1`. The installer places `winkit.exe` in `~/.local/bin` by default; remote downloads are SHA-256 verified.
 
-Exit codes: `0` success · `1` failure (`WIN32_ERROR`, `IO_ERROR`) · `2` bad input
-(`INVALID_INPUT`) · `3` access denied (`ACCESS_DENIED`) · `4` not found
-(`NOT_FOUND`) · `5` unsupported (`UNSUPPORTED`) · `130` cancelled (`CANCELLED`).
+## Quick examples
 
-## Command reference
+```powershell
+winkit sys info
+winkit audio volume
+winkit win list --json
+winkit display screenshot --dry-run
+winkit sys restart --dry-run
+winkit schema
+```
 
-### `sys` — machine and session
+### Restore your desktop
 
-| Action                                  | Effect                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `info`                                  | OS name/version/build/arch, CPU, memory, hostname, uptime, elevation       |
-| `battery`                               | charge percent, AC state, time remaining; desktops report `present: false` |
-| `uptime`                                | seconds, human duration, boot time                                         |
-| `lock`                                  | lock the current session                                                   |
-| `logoff`                                | sign the current user out; other sessions keep running                     |
-| `refresh`                               | broadcast `WM_SETTINGCHANGE` so applications re-read the registry          |
-| `sleep`                                 | suspend to RAM                                                             |
-| `hibernate`                             | hibernate to disk                                                          |
-| `shutdown [--in N] [--force] [--abort]` | delayed or immediate shutdown; `--abort` cancels a pending one             |
-| `restart [--in N] [--force]`            | delayed or immediate restart                                               |
+Save a layout before changing icon positions, then preview and restore it when needed.
 
-### `audio` — default output device
+```powershell
+winkit icons save everyday
+winkit icons saved
+winkit icons restore everyday --dry-run
+winkit icons restore everyday
+```
 
-| Action                       | Effect                                                            |
-| ---------------------------- | ----------------------------------------------------------------- |
-| `volume [LEVEL]`             | read level + mute state, or set 0–100                             |
-| `mute` / `unmute` / `toggle` | mute state, idempotent except `toggle`                            |
-| `devices`                    | active render endpoints, with their names and the default flagged |
+WinKit checks display geometry and DPI, saves a safety snapshot before moving icons, and verifies coordinates after restoration. It restores positions, not missing files. An interactive Explorer desktop is required.
 
-### `display` — monitors and capture
+### Speak from the terminal
 
-| Action                                                   | Effect                                                               |
-| -------------------------------------------------------- | -------------------------------------------------------------------- |
-| `list`                                                   | every physical panel: description, DDC/CI controllable, level, range |
-| `brightness [LEVEL] [--monitor N]`                       | read or set brightness (0–100), optionally on a specific panel       |
-| `off` / `on`                                             | power off all monitors, or power them back on                        |
-| `screenshot [PATH] [--region X,Y,W,H] [--window TARGET]` | capture screen, region, or window to a PNG (defaults to `%TEMP%`)    |
+```powershell
+winkit tts voices
+winkit tts speak "Hello from WinKit"
+"Read this aloud" | winkit tts speak --stdin
+winkit tts speak "你好" --engine mimo --voice 茉莉 --dry-run
+```
 
-### `win` — top-level windows
+Windows SAPI is the offline default. To explicitly use Xiaomi MiMo (`mimo-v2.5-tts`), configure `MIMO_API_KEY` in your environment or in the existing user-level `~/.config/secrets/.env` file, then remove `--dry-run`. The online engine sends text to Xiaomi; consult [current pricing](https://mimo.mi.com/platform/docs/zh-CN/price/pay-as-you-go). No automatic paid fallback or speech-text audit.
 
-Targets accept a process ID (`1234` or `pid:1234`), an exact handle (`hwnd:132586`),
-or a case-insensitive title/process substring.
+## Command overview
 
-| Action                         | Effect                                                                                    |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `list [--filter TEXT] [--all]` | on-screen windows (visible, uncloaked, on a monitor); `--all` adds hidden and parked ones |
-| `focus TARGET`                 | raise and activate                                                                        |
-| `close TARGET`                 | ask the window to close gracefully (`WM_CLOSE`)                                           |
-| `min` / `max` / `restore`      | minimize, maximize, or restore `TARGET`                                                   |
-| `hide` / `show`                | hide or show `TARGET`                                                                     |
-| `top TARGET [--off]`           | set or clear always-on-top                                                                |
-| `opacity TARGET VALUE`         | set opacity (`0` transparent – `255` opaque)                                              |
-| `move TARGET X Y`              | move the top-left corner; negative coordinates are accepted                               |
-| `resize TARGET W H`            | resize, keeping the current top-left corner                                               |
-| `center TARGET`                | centre on the work area of the monitor it currently occupies                              |
+| Domain | Capabilities |
+| --- | --- |
+| `sys` | System information, battery, uptime, session and power |
+| `audio` | Volume, mute and audio devices |
+| `display` | Monitors, brightness, screenshots and monitor power |
+| `win` | Find, focus, move, resize and manage windows |
+| `proc` | Process list, priority and termination |
+| `clip` | Clipboard text |
+| `reg` | Registry queries and edits |
+| `fs` | Recycle Bin, shortcuts and file timestamps |
+| `icons` | Desktop layout save, list and restore |
+| `env` | Environment variables |
+| `time` | Local time and time zone |
+| `tweak` | TOML-based Windows settings with rollback snapshots |
+| `tts` | Offline SAPI and optional MiMo speech |
 
-### `proc` — processes
+Discover arguments via `winkit <domain> <action> --help`. For automation, `winkit schema` describes the complete command tree (contract version 1). Use `--json` or `--format json` for structured output; terminals default to tables.
 
-| Action                                                             | Effect                                                                                      |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `list [--filter TEXT] [--sort memory\|cpu\|name\|pid] [--limit N]` | processes with memory, CPU time (`--sort cpu` samples `cpu_percent`), thread count          |
-| `kill TARGET [--force]`                                            | terminate by PID or name; critical processes refuse without `--force`                       |
-| `priority TARGET [LEVEL]`                                          | read or set priority (`idle`, `below-normal`, `normal`, `above-normal`, `high`, `realtime`) |
+## Safety and privacy
 
-### `clip` — clipboard
+- All 45 mutation-capable subcommands support **`--dry-run`**. Previews can read target metadata but do not modify settings, write files or audit logs, capture pixels, play speech or call MiMo.
+- Destructive operations such as shutdown, restart, logoff, emptying the Recycle Bin, and overwriting existing backups or shortcuts require confirmation or `--yes` where applicable. A preview never prompts.
+- File trash is restricted to local fixed drives and must successfully recycle the item. Registry protection and tweak rollback guards deliberately reject unsafe actions.
+- Desktop restore refuses incompatible display geometry. A screenshot preview cannot predict actual pixels or later permission changes.
+- Local audit, tweak and layout data live in `%LOCALAPPDATA%\winkit`; credentials, clipboard text and speech text are not logged.
 
-| Action                     | Effect                         |
-| -------------------------- | ------------------------------ |
-| `get`                      | current text, or `empty: true` |
-| `set TEXT` / `set --stdin` | write text                     |
-| `clear`                    | empty the clipboard            |
+## Development
 
-### `reg` — registry
+```powershell
+dotnet build WinKit.sln -c Release -warnaserror
+dotnet run --project WinKit.Tests/WinKit.Tests.csproj -c Release --no-build
+```
 
-| Action                                                                | Effect                                                     |
-| --------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `get KEY [NAME]`                                                      | read a typed value; omitted `NAME` reads the default value |
-| `set KEY NAME VALUE [--type sz\|expand\|dword\|qword\|multi\|binary]` | write a value, reporting the previous value                |
-| `del KEY [NAME] [--recursive]`                                        | delete a value; deleting a key requires `--yes`            |
-| `list KEY [--values] [--keys]`                                        | inspect a key; lists both values and subkeys by default    |
+The solution contains the CLI and a package-free test runner. Tests are grouped by feature: unit tests, CLI contracts, and a dry-run matrix. See [validation notes](VALIDATION.md) and [changelog](CHANGELOG.md). GitHub Actions validates pushes to `main` and pull requests. A matching `vX.Y.Z` tag on `main` triggers tests, self-contained x64/ARM64 packaging, checksum verification and publication to GitHub Releases. Releases are untrimmed for COM compatibility.
 
-### `fs` — files, recycle bin, and shortcuts
-
-| Action                                                  | Effect                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `trash PATH...`                                         | move to the recycle bin as one undo unit (`FOF_ALLOWUNDO`)             |
-| `empty-trash`                                           | empty the recycle bin on all drives (requires `--yes`)                 |
-| `shortcut TARGET LINK [--args] [--workdir] [--icon]`    | create a `.lnk` shortcut                                               |
-| `touch-time PATH [--created] [--modified] [--accessed]` | read or set timestamps (`now`, unix seconds, or `YYYY-MM-DDTHH:MM:SS`) |
-
-### `env` — environment variables
-
-| Action                                  | Effect                                                        |
-| --------------------------------------- | ------------------------------------------------------------- |
-| `list [--scope process\|user\|machine]` | list variables in a scope (defaults to `process`)             |
-| `get NAME [--scope ...]`                | read one variable (defaults to `process`)                     |
-| `set NAME VALUE [--scope ...]`          | persist and broadcast `WM_SETTINGCHANGE` (defaults to `user`) |
-| `del NAME [--scope ...]`                | remove a persisted variable (defaults to `user`)              |
-
-### `time` — clock and timezone
-
-| Action | Effect                                    |
-| ------ | ----------------------------------------- |
-| `get`  | local time, UTC, epoch, timezone, offset  |
-| `tz`   | timezone configuration and daylight rules |
-
-### `tweak` — curated registry presets
-
-| Action                                         | Effect                                                             |
-| ---------------------------------------------- | ------------------------------------------------------------------ |
-| `list [--tag TAG] [--risk LEVEL] [--ids-only]` | list built-in and custom tweaks                                    |
-| `show ID`                                      | show the full definition of one tweak                              |
-| `status [IDS...] [--tag TAG]`                  | compare live registry values (`applied`, `partial`, `not-applied`) |
-| `apply [IDS...] [--tag TAG]`                   | snapshot previous values, apply tweaks, and broadcast change       |
-| `revert [IDS...] [--tag TAG]`                  | restore the values saved before `apply`                            |
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+[MIT License](LICENSE) © techstay

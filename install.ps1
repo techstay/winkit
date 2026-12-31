@@ -39,29 +39,42 @@ function Get-HostArch {
 
 function Add-ToUserPath([string]$Dir) {
     $resolved = [System.IO.Path]::GetFullPath($Dir).TrimEnd('\')
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    $entries = @()
-    if (-not [string]::IsNullOrWhiteSpace($userPath)) {
-        $entries = $userPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
-    }
-
-    $alreadyPresent = $false
-    foreach ($entry in $entries) {
-        if ($entry.TrimEnd('\') -ieq $resolved) {
-            $alreadyPresent = $true
-            break
+    # Read and write directly through the registry with DoNotExpandEnvironmentNames
+    # so REG_EXPAND_SZ entries such as %USERPROFILE%\bin are preserved intact.
+    $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+    try {
+        $rawPath = $envKey.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+        if ($envKey.GetValueNames() -contains "Path") {
+            $kind = $envKey.GetValueKind("Path")
         }
-    }
 
-    if (-not $alreadyPresent) {
-        $newPath = (@($entries) + $resolved) -join ';'
-        [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
-        # Broadcast WM_SETTINGCHANGE so running shells and launchers pick up the updated PATH.
-        $exe = Join-Path $Dir "winkit.exe"
-        if (Test-Path -LiteralPath $exe) {
-            & $exe sys refresh -q 2>$null | Out-Null
+        $entries = @()
+        if (-not [string]::IsNullOrWhiteSpace($rawPath)) {
+            $entries = $rawPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
         }
-        Write-Host "Added '$resolved' to User PATH." -ForegroundColor Green
+
+        $alreadyPresent = $false
+        foreach ($entry in $entries) {
+            $expanded = [Environment]::ExpandEnvironmentVariables($entry).TrimEnd('\')
+            if ($expanded -ieq $resolved) {
+                $alreadyPresent = $true
+                break
+            }
+        }
+
+        if (-not $alreadyPresent) {
+            $newPath = (@($entries) + $resolved) -join ';'
+            $envKey.SetValue("Path", $newPath, $kind)
+            # Broadcast WM_SETTINGCHANGE so running shells and launchers pick up the updated PATH.
+            $exe = Join-Path $Dir "winkit.exe"
+            if (Test-Path -LiteralPath $exe) {
+                & $exe sys refresh -q 2>$null | Out-Null
+            }
+            Write-Host "Added '$resolved' to User PATH." -ForegroundColor Green
+        }
+    } finally {
+        if ($null -ne $envKey) { $envKey.Dispose() }
     }
 
     if (($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -notcontains $resolved) {
@@ -75,7 +88,7 @@ $destExe = Join-Path $InstallDir "winkit.exe"
 # If invoked from an extracted release archive containing winkit.exe alongside install.ps1,
 # install that local binary directly without hitting the network.
 $localExe = if ($PSScriptRoot) { Join-Path $PSScriptRoot "winkit.exe" } else { $null }
-if ($localExe -and (Test-Path -LiteralPath $localExe) -and (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "Cargo.toml")))) {
+if ($localExe -and (Test-Path -LiteralPath $localExe) -and (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "WinKit.sln")))) {
     Copy-Item -LiteralPath $localExe -Destination $destExe -Force
     Write-Host "Installed winkit from local package to '$destExe'." -ForegroundColor Green
 } else {
@@ -100,18 +113,16 @@ if ($localExe -and (Test-Path -LiteralPath $localExe) -and (-not (Test-Path -Lit
         Write-Host "Downloading $zipUrl ..." -ForegroundColor Cyan
         Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
 
-        try {
-            Invoke-WebRequest -Uri $shaUrl -OutFile $shaPath -UseBasicParsing
-            $expectedHash = ((Get-Content -LiteralPath $shaPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-            $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($expectedHash -and ($expectedHash -ne $actualHash)) {
-                throw "SHA-256 mismatch for $assetName (expected $expectedHash, got $actualHash)."
-            }
-            Write-Host "Verified SHA-256 checksum ($actualHash)." -ForegroundColor DarkGray
-        } catch {
-            if ($_.Exception.Message -like "SHA-256 mismatch*") { throw }
-            Write-Verbose "Checksum verification skipped: $($_.Exception.Message)"
+        Invoke-WebRequest -Uri $shaUrl -OutFile $shaPath -UseBasicParsing
+        $expectedHash = ((Get-Content -LiteralPath $shaPath -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+        if ($expectedHash -notmatch '^[0-9a-f]{64}$') {
+            throw "Invalid or empty SHA-256 checksum file fetched from $shaUrl."
         }
+        $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($expectedHash -ne $actualHash) {
+            throw "SHA-256 mismatch for $assetName (expected $expectedHash, got $actualHash)."
+        }
+        Write-Host "Verified SHA-256 checksum ($actualHash)." -ForegroundColor DarkGray
 
         $extractDir = Join-Path $tmpDir "extracted"
         Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
